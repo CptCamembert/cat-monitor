@@ -5,7 +5,7 @@
 # MediaMTX (for streaming) and the Flask app, matching start_streams.sh
 
 SESSION_NAME="cat-monitor"
-APP_DIR="/home/pi5-max/cat_monitor"
+APP_DIR="/home/pi5-cat/cat-monitor"
 
 # Kill existing session and any stray processes if they exist
 tmux kill-session -t "$SESSION_NAME" 2>/dev/null || true

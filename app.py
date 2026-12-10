@@ -65,7 +65,7 @@ RADIO_URL = "https://knkx-live-a.edge.audiocdn.com/6285_128k"
 
 APP_DIR = os.path.dirname(__file__)
 
-ALARM_RECORDING_DURATION = 600
+ALARM_RECORDING_DURATION = 900
 ALARM_RECORDING_PATH = os.path.join(APP_DIR, "last_alarm_recording.mp4")
 ALARM_RECORDING_TEMP_PATH = os.path.join(APP_DIR, "last_alarm_recording.tmp.mp4")
 CAMERA_RTSP_URL = "rtsp://127.0.0.1:8554/cam1"
@@ -90,29 +90,11 @@ file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s: %(messag
 app.logger.addHandler(file_handler)
 app.logger.propagate = False
 
-
 # setup up sunrise/sunset clock
-location = LocationInfo(timezone="Europe/Berlin", latitude=48.4028, longitude=11.7412)
-tz = ZoneInfo(location.timezone)
-today = date.today()
-
-dawn_time = dawn(location.observer, date = today, tzinfo=tz)
-sunrise_time = sunrise(location.observer, date=today, tzinfo=tz)
-sunset_time = sunset(location.observer, date=today, tzinfo=tz)
-dusk_time = dusk(location.observer, date = today, tzinfo=tz)
-IR_OFF_TIME = sunrise_time + (sunrise_time - dawn_time)
-IR_ON_TIME = sunset_time - (dusk_time - sunset_time)
-now = datetime.now(tz)
-
-app.logger.info(f"Today's dawn:    {dawn_time.strftime('%H:%M')}")
-app.logger.info(f"Today's sunrise: {sunrise_time.strftime('%H:%M')}")
-app.logger.info(f"Today's sunset:  {sunset_time.strftime('%H:%M')}")
-app.logger.info(f"Today's dusk:    {dusk_time.strftime('%H:%M')}")
-app.logger.info(f"IR will toggle off at {IR_OFF_TIME.strftime('%H:%M')}")
-app.logger.info(f"IR will toggle on at  {IR_ON_TIME.strftime('%H:%M')}")
-
+if_off_time = 0
+if_on_time = 0
 current_IR_mode = None
-desired_IR_mode = not(sunrise_time < now < sunset_time)
+desired_IR_mode = None
 IR_BRIGHTNESS_THRESHOLD_PERCENTILE = 70
 IR_BRIGHTNESS_THRESHOLD_UPPER = 40
 IR_BRIGHTNESS_THRESHOLD_LOWER = 30
@@ -128,6 +110,24 @@ record_thread = threading.Thread()
 # def _apply_led_color(color: list[int]) -> None:
 #   pixels.fill(tuple(color))
 #   pixels.show()
+
+def _set_times():
+  global if_off_time
+  global if_on_time
+
+  location = LocationInfo(timezone="Europe/Berlin", latitude=48.4028, longitude=11.7412)
+  tz = ZoneInfo(location.timezone)
+  today = date.today()
+
+  dawn_time = dawn(location.observer, date = today, tzinfo=tz)
+  sunrise_time = sunrise(location.observer, date=today, tzinfo=tz)
+  sunset_time = sunset(location.observer, date=today, tzinfo=tz)
+  dusk_time = dusk(location.observer, date = today, tzinfo=tz)
+  if_off_time = sunrise_time + (sunrise_time - dawn_time)
+  if_on_time = sunset_time - (dusk_time - sunset_time)
+
+  return datetime.now(tz)
+
 
 def _apply_ir() -> None:
   # are we in IR-mode?
@@ -182,6 +182,8 @@ def run_timer():
 
     time.sleep(1)
 
+    now = _set_times()
+
     # turn on IR if needed
     _apply_ir()
         
@@ -189,7 +191,6 @@ def run_timer():
     if not record_thread.is_alive():
 
       # manage alarm
-      now = datetime.now(tz)
       current_time = now.strftime("%H:%M")
       if current_time in ALARM_TIMES:
         app.logger.info("Triggering alarm...")
@@ -198,7 +199,7 @@ def run_timer():
 
       # manage camera mode
       global desired_IR_mode
-      desired_IR_mode = not(IR_OFF_TIME < now < IR_ON_TIME)
+      desired_IR_mode = not(if_off_time < now < if_on_time)
       if current_IR_mode != desired_IR_mode:
         if desired_IR_mode:
           app.logger.info("Restarting cameras, switching to IR-mode")
