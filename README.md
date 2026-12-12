@@ -16,7 +16,8 @@ alarm schedule (LED effect + radio + recording).
   stream (or a recording is in progress) and the camera is in IR mode, the
   app periodically samples brightness with `rpicam-still` and toggles the
   IR LED on GPIO D17 using hysteresis thresholds to avoid flicker at the
-  boundary
+  boundary. If a capture times out after 10 seconds, the app logs a warning
+  and keeps the current IR LED state until the next check
 - **NeoPixel analog clock** — the 12-LED ring shows the current hour/minute
   as dim markers when idle
 - **Fixed daily alarm schedule** (`ALARM_TIMES` in `app.py`) — at each

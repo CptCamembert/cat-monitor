@@ -137,21 +137,26 @@ def _apply_ir() -> None:
     if record_thread.is_alive() or time.monotonic() - last_viewer_ping < VIEWER_TIMEOUT:
   
       # take picture and calculate avg brightness
-      with camera_lock:
-        result = subprocess.run(
-          [
-            "rpicam-still",
-            "--camera", "1",
-            "-n",
-            "-t", "100",
-            "--width", "320",
-            "--height", "240",
-            "-o", "-",
-          ],
-          stdout=subprocess.PIPE,
-          stderr=subprocess.DEVNULL,
-          check=True
-        )
+      try:
+        with camera_lock:
+          result = subprocess.run(
+            [
+              "rpicam-still",
+              "--camera", "1",
+              "-n",
+              "-t", "100",
+              "--width", "320",
+              "--height", "240",
+              "-o", "-",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=True,
+            timeout=10,
+          )
+      except subprocess.TimeoutExpired:
+        app.logger.warning("Brightness capture timed out after 10 seconds")
+        return
 
       image = Image.open(io.BytesIO(result.stdout)).convert("L")
       image_pixels = np.array(image)
